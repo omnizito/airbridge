@@ -71,16 +71,22 @@ Combine the strengths of **Samara** (prioritized as requested) and **Owly** behi
 
 - [x] **Phase 1**: Hardware inspection (`RTL8852BE`, `rtw89_8852be`, BT 5.2 BlueZ `5.88`, Kernel `7.3.8-1-cachyos`, `country PT`, `UFW enabled`, `wlan0` on ch 44) & upstream implementation research (`samara`, `owly`, `owl`, `opendrop`, `airdrop-mt7921`, `opendrop-rs`).
 - [x] **Prerequisite**: User-local `rustup` installed in `~/.cargo` (`rustc 1.100.1`, `cargo 1.100.1`, `clippy`, `rustfmt`).
-- [x] **Phase 2**: Scaffolded Cargo workspace with vendored MIT `owly-awdl` / `owly-airdrop` / `owly-radio` v0.5.0 enhanced with Samara's `ORIGINAL_MEDIA_CAPS` (HEIC/HEIF/HEVC preservation), nl80211 hidden `P2P-GO` Borrow mode (no `hostapd` required), real-time RX progress/cancel/disk-space checks, event-driven BlueZ BLE watcher & wake-up advertiser, SQLite transfer history, TOML config (`Lenovo LOQ` DMI auto-detect), KDE D-Bus interactive notifications, optional opt-in Safari/QR fallback, minimal Polkit helper (`airbridge-helper`), and CLI (`airbridge-cli`). All 140+ unit/vector/injection tests pass; `clippy -D warnings` clean; `airbridge-cli doctor` verified on live hardware (`Shared mode (Wi-Fi stays connected)` on `wlan0` ch 44, UFW warning detected).
-- [ ] **Phase 3 (NEXT)**: Real transfer testing with user's iPhone 13 mini (add `awdl0`-scoped UFW rule with user permission, test `airbridge-cli receive` and `airbridge-cli send`).
-- [ ] **Phase 4**: Build Iced Liquid Glass GUI (Home, Transfers, Diagnostics, Settings, Fallback).
-- [ ] **Phase 5**: KDE Plasma system tray (`ksni`), interactive incoming transfer notifications, Dolphin service menu, optional `systemd --user` service.
-- [ ] **Phase 6**: Full AirDrop sending UI (BLE wake-up, peer discovery, multi-file/URL send, drag & drop, retry, cancellation).
-- [ ] **Phase 7**: Performance & battery optimization (measure idle RAM/CPU, zero polling, event-driven BlueZ/D-Bus).
-- [ ] **Phase 8**: Packaging (`PKGBUILD`, install/uninstall scripts, Polkit policy, desktop/icon files) and full documentation (`README.md`, `docs/TROUBLESHOOTING.md`, `docs/HARDWARE.md`).
+- [x] **Phase 2**: Native AirDrop Rust backend (`owly-awdl`, `owly-airdrop`, `owly-radio`, `airbridge-core`, `airbridge-helper`, `airbridge-cli`). All 140+ tests pass; `clippy -D warnings` clean.
+- [x] **Phase 3 (Pre-flight & Blocker Identified)**:
+  - Added strictly `awdl0`-scoped UFW rules (`5353/udp`, `8770:8771/tcp`) via Polkit with user approval.
+  - Verified live Polkit auth + Shared mode `owlymon0` creation on `rtw89_8852be` ch 44 without interrupting `wlan0`, and verified crash-safe rollback journal.
+  - **Real hardware blocker found**: CachyOS updated the kernel from `7.3.8-1-cachyos` to `7.3.9-1-cachyos` before reboot, removing `/lib/modules/7.3.8-1-cachyos`; because `CONFIG_TUN=m`, opening `/dev/net/tun` to create `awdl0` returns `ENODEV` until reboot. Added explicit kernel-update/TUN detection to `diagnostics.rs`.
+  - **Remaining**: Reboot into `7.3.9-1-cachyos` and complete real iPhone 13 mini receive & send verification before marking `Fully Compatible`.
+- [x] **Phase 4**: Built native Iced 0.14 Liquid Glass GUI (`airbridge`) with Dark (default) & Light themes, Wayland KWin blur + graceful fallback, animated vector radar, Home, Transfers, Diagnostics, Separate Local Wi-Fi Fallback (Safari + QR canvas), and Settings. Visually inspected rendered screenshot on KDE Plasma 6 Wayland.
+- [x] **Phase 5**: Native KDE Plasma StatusNotifierItem system tray (`ksni 0.3`), interactive KDE D-Bus notifications (`Accept`/`Decline`), single-instance Unix socket IPC (`$XDG_RUNTIME_DIR/airbridge.sock`), KDE Dolphin `"Send with AirBridge"` service menu, and optional `systemd --user` service.
+- [x] **Phase 6**: Full AirDrop sending flow (drag & drop, KDE Portal file picker, Dolphin context menu, BLE wake-up advertising, mDNS + `/Discover` peer discovery, multi-file & URL send, real-time progress, cancellation, retry).
+- [x] **Phase 7**: Measured release performance on Lenovo LOQ: **16.08 MiB VmRSS (12.72 MiB PSS) minimized tray**, **27.25 MiB VmRSS (21.03 MiB PSS) open window**, **0.00% idle CPU**, **50.7 ms startup**, **4.5 ms IPC handoff** — well below the 50 MB RAM target.
+- [x] **Phase 8**: Created Arch/CachyOS `packaging/PKGBUILD`, `packaging/install.sh`, `packaging/uninstall.sh`, Polkit policy, desktop entry, Dolphin menu, SVG icon, systemd user service, `README.md`, `docs/HARDWARE.md`, and `docs/TROUBLESHOOTING.md`.
+- [ ] **Final Verification (User Action Required)**: Reboot laptop into kernel `7.3.9-1-cachyos` so `/dev/net/tun` is active, then run a real transfer with iPhone 13 mini (`./target/release/airbridge` or `./target/release/airbridge-cli receive`).
 
-## 4. Open Questions / Permissions Required Before System Changes
+## 4. Known Limitations & Notes
 
-1. **Rust Toolchain**: `rustc` and `cargo` are not currently installed. Should we install Arch's `rust` package (`sudo pacman -S --needed rust`) or user-local `rustup` in `~/.cargo`?
-2. **UFW Firewall**: UFW is currently enabled (`/etc/ufw/ufw.conf`). When we reach live AirDrop testing (Phase 3), allowing UDP 5353 and TCP 8770–8771 **strictly on interface `awdl0` only** will be needed so UFW doesn't block the iPhone.
-3. **Optional `hostapd` / Borrow Mode**: Only needed when using AirDrop while connected to a Wi-Fi router on channels other than 6, 44, or 149 (and never activates without user confirmation).
+1. **Real Transfer Verification Pending Reboot**: Live AWDL (`awdl0`) requires `/dev/net/tun`, which returned `ENODEV` on the pre-reboot `7.3.8-1-cachyos` kernel because `/lib/modules/7.3.8-1-cachyos` was replaced by `7.3.9-1-cachyos`. AirDrop compatibility is therefore honestly reported as `Additional configuration required` until verified after reboot.
+2. **AirDrop "Everyone" Mode Only**: Native Linux interoperability uses Apple's open *"Everyone for 10 Minutes"* mode; *"Contacts Only"* requires Apple-signed identity certificates.
+3. **Single-File Size Limit**: AirDrop ODC CPIO format limits individual files to 8 GiB (multi-file batches supported up to configured GiB limit, default 16 GiB).
+4. **Personal Hotspot Contention**: If the laptop is tethered to the same iPhone's Personal Hotspot (`iPhone de Omnizito`), iOS may occasionally prioritize hotspot traffic over simultaneous AWDL discovery; testing on a regular Wi-Fi router (ch 6, 44, or 149 for Shared mode) or Borrow mode is recommended if Hotspot interferes.
