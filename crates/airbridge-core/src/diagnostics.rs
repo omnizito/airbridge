@@ -220,8 +220,14 @@ pub fn run_diagnostics(config: &AppConfig) -> DiagnosticReport {
     let nm_ok = Path::new("/run/dbus/system_bus_socket").exists() && which_exists("nmcli");
     let bluez_ok = !bluetooth_adapters.is_empty();
     let hostapd_ok = which_exists("hostapd");
+    let (tun_ok, tun_details, kernel_reboot_needed) = probe_tun_support(&kernel_version);
 
     let dependencies = vec![
+        DependencyStatus {
+            name: "TUN/TAP driver (/dev/net/tun)".into(),
+            available: tun_ok,
+            details: tun_details,
+        },
         DependencyStatus {
             name: "airbridge-helper".into(),
             available: helper_bin.is_some(),
@@ -357,7 +363,24 @@ pub fn run_diagnostics(config: &AppConfig) -> DiagnosticReport {
                     });
                 }
 
-                let missing_setup = helper_bin.is_none()
+                if !tun_ok {
+                    issues.push(DiagnosticIssue {
+                        severity: "error".into(),
+                        title: if kernel_reboot_needed {
+                            format!("Kernel updated without reboot ({kernel_version} modules missing; /dev/net/tun unavailable)")
+                        } else {
+                            "Linux TUN/TAP driver (/dev/net/tun) is unavailable".into()
+                        },
+                        recommendation: if kernel_reboot_needed {
+                            "Reboot into your newly installed kernel so the kernel can load the `tun` module needed to create `awdl0`.".into()
+                        } else {
+                            "Load the kernel `tun` module (`sudo modprobe tun`) so AirBridge can create the virtual `awdl0` network interface.".into()
+                        },
+                    });
+                }
+
+                let missing_setup = !tun_ok
+                    || helper_bin.is_none()
                     || !pkexec_ok
                     || (ufw_enabled && ufw_awdl_allowed != Some(true));
 
@@ -461,6 +484,31 @@ fn read_connected_ssid(iface: &str) -> Option<String> {
         }
     }
     None
+}
+
+fn probe_tun_support(kernel_version: &str) -> (bool, String, bool) {
+    let modules_dir = format!("/lib/modules/{kernel_version}");
+    let modules_present = Path::new(&modules_dir).is_dir();
+    match fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open("/dev/net/tun")
+    {
+        Ok(_) => (true, "Ready (/dev/net/tun accessible)".into(), false),
+        Err(e) => {
+            if !modules_present {
+                (
+                    false,
+                    format!(
+                        "Unavailable ({e}); /lib/modules/{kernel_version} missing (pending reboot after kernel update)"
+                    ),
+                    true,
+                )
+            } else {
+                (false, format!("Unavailable ({e})"), false)
+            }
+        }
+    }
 }
 
 fn which_exists(bin: &str) -> bool {

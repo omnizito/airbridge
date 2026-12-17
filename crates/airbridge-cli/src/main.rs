@@ -259,16 +259,21 @@ async fn main() {
                                     req.file_count,
                                     format_bytes(req.total_bytes),
                                 );
-                                print!("Accept? [y/N]: ");
+                                println!("Click Accept/Decline in the KDE notification, or type y/n + Enter:");
                                 let _ = std::io::stdout().flush();
-                                let mut line = String::new();
-                                let accepted = std::io::stdin().read_line(&mut line).is_ok()
-                                    && matches!(line.trim().to_ascii_lowercase().as_str(), "y" | "yes");
-                                if accepted {
-                                    engine.send(AirBridgeCommand::AcceptIncoming(req.id));
-                                } else {
-                                    engine.send(AirBridgeCommand::DeclineIncoming(req.id));
-                                }
+                                let eng_tx = engine.sender();
+                                let req_id = req.id;
+                                tokio::task::spawn_blocking(move || {
+                                    let mut line = String::new();
+                                    if std::io::stdin().read_line(&mut line).is_ok() {
+                                        let trimmed = line.trim().to_ascii_lowercase();
+                                        if matches!(trimmed.as_str(), "y" | "yes") {
+                                            let _ = eng_tx.send(AirBridgeCommand::AcceptIncoming(req_id));
+                                        } else if matches!(trimmed.as_str(), "n" | "no") {
+                                            let _ = eng_tx.send(AirBridgeCommand::DeclineIncoming(req_id));
+                                        }
+                                    }
+                                });
                             }
                             AirBridgeEvent::TransferUpdated(t) => {
                                 match &t.state {

@@ -11,7 +11,7 @@ repository.workspace = true
 chrono = { version = "0.4", features = ["serde"] }
 dirs = "6"
 futures-util = "0.3"
-nix = { version = "0.31", default-features = false, features = ["fs", "process", "signal"] }
+nix = { version = "0.31", default-features = false, features = ["fs", "process", "signal", "user"] }
 owly-airdrop = { path = "../owly-airdrop", features = ["tokio", "mdns"] }
 owly-awdl = { path = "../owly-awdl" }
 owly-radio = { path = "../owly-radio" }

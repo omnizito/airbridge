@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=AirBridge
+GenericName=Native AirDrop File Sharing
+Comment=Send and receive files natively with iPhone, iPad, and Mac over AWDL
+Exec=airbridge
+Icon=airbridge
+Terminal=false
+Categories=Network;FileTransfer;Utility;
+Keywords=airdrop;iphone;apple;awdl;transfer;share;files;
+StartupNotify=true
+StartupWMClass=airbridge

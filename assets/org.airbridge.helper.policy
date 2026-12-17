@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>AirBridge</vendor>
+  <vendor_url>https://github.com/airbridge-linux/airbridge</vendor_url>
+  <icon_name>airbridge</icon_name>
+
+  <action id="org.airbridge.helper.radio">
+    <description>Configure AWDL wireless interface for AirBridge</description>
+    <message>Authentication is required to enable AirBridge's native AirDrop radio interface (awdl0) or restore Wi-Fi settings.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/airbridge/airbridge-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

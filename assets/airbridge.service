@@ -1,0 +1,18 @@
+[Unit]
+Description=AirBridge — Native AirDrop Background Tray Daemon
+Documentation=https://github.com/airbridge-linux/airbridge
+PartOf=graphical-session.target
+After=graphical-session.target network.target bluetooth.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/airbridge --minimized
+Restart=on-failure
+RestartSec=5
+# Keep idle memory footprint tight and low priority for laptop battery life
+Nice=5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+
+[Install]
+WantedBy=graphical-session.target

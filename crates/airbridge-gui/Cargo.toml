@@ -1,0 +1,27 @@
+[package]
+name = "airbridge-gui"
+description = "Native Liquid Glass Iced GUI and KDE Plasma system tray for AirBridge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "airbridge"
+path = "src/main.rs"
+
+[dependencies]
+airbridge-core = { path = "../airbridge-core" }
+clap = { version = "4", features = ["derive"] }
+iced = { version = "0.14.0", default-features = false, features = ["tiny-skia", "tokio", "svg", "canvas", "crisp", "wayland", "x11"] }
+ksni = "0.3.9"
+rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal", "wayland"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[lints]
+workspace = true
