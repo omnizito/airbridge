@@ -70,12 +70,12 @@ Combine the strengths of **Samara** (prioritized as requested) and **Owly** behi
 ## 3. Current Progress & Next Actions
 
 - [x] **Phase 1**: Hardware inspection (`RTL8852BE`, `rtw89_8852be`, BT 5.2 BlueZ `5.88`, Kernel `7.3.8-1-cachyos`, `country PT`, `UFW enabled`, `wlan0` on ch 44) & upstream implementation research (`samara`, `owly`, `owl`, `opendrop`, `airdrop-mt7921`, `opendrop-rs`).
-- [ ] **Prerequisite**: Obtain user permission to install Rust toolchain (`rust` / `rustup`) and decide whether to install optional `hostapd` / UFW `awdl0`-scoped firewall rules for testing.
-- [ ] **Phase 2**: Scaffold Cargo workspace, integrate Samara & Owly crates/backends, implement working CLI/backend native AirDrop receiver + privileged helper + crash recovery.
-- [ ] **Phase 3**: Real transfer test with user's iPhone 13 mini (interactive physical test).
+- [x] **Prerequisite**: User-local `rustup` installed in `~/.cargo` (`rustc 1.100.1`, `cargo 1.100.1`, `clippy`, `rustfmt`).
+- [x] **Phase 2**: Scaffolded Cargo workspace with vendored MIT `owly-awdl` / `owly-airdrop` / `owly-radio` v0.5.0 enhanced with Samara's `ORIGINAL_MEDIA_CAPS` (HEIC/HEIF/HEVC preservation), nl80211 hidden `P2P-GO` Borrow mode (no `hostapd` required), real-time RX progress/cancel/disk-space checks, event-driven BlueZ BLE watcher & wake-up advertiser, SQLite transfer history, TOML config (`Lenovo LOQ` DMI auto-detect), KDE D-Bus interactive notifications, optional opt-in Safari/QR fallback, minimal Polkit helper (`airbridge-helper`), and CLI (`airbridge-cli`). All 140+ unit/vector/injection tests pass; `clippy -D warnings` clean; `airbridge-cli doctor` verified on live hardware (`Shared mode (Wi-Fi stays connected)` on `wlan0` ch 44, UFW warning detected).
+- [ ] **Phase 3 (NEXT)**: Real transfer testing with user's iPhone 13 mini (add `awdl0`-scoped UFW rule with user permission, test `airbridge-cli receive` and `airbridge-cli send`).
 - [ ] **Phase 4**: Build Iced Liquid Glass GUI (Home, Transfers, Diagnostics, Settings, Fallback).
 - [ ] **Phase 5**: KDE Plasma system tray (`ksni`), interactive incoming transfer notifications, Dolphin service menu, optional `systemd --user` service.
-- [ ] **Phase 6**: Full AirDrop sending (BLE wake-up, peer discovery, multi-file/URL send, drag & drop, retry, cancellation).
+- [ ] **Phase 6**: Full AirDrop sending UI (BLE wake-up, peer discovery, multi-file/URL send, drag & drop, retry, cancellation).
 - [ ] **Phase 7**: Performance & battery optimization (measure idle RAM/CPU, zero polling, event-driven BlueZ/D-Bus).
 - [ ] **Phase 8**: Packaging (`PKGBUILD`, install/uninstall scripts, Polkit policy, desktop/icon files) and full documentation (`README.md`, `docs/TROUBLESHOOTING.md`, `docs/HARDWARE.md`).
 

@@ -1,0 +1,26 @@
+[package]
+name = "airbridge-helper"
+description = "Minimal Polkit-authorized privileged helper for AirBridge AWDL radio setup and crash-safe Wi-Fi restoration"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "airbridge-helper"
+path = "src/main.rs"
+
+[dependencies]
+airbridge-core = { path = "../airbridge-core" }
+clap = { version = "4", features = ["derive"] }
+nix = { version = "0.31", default-features = false, features = ["signal", "user"] }
+owly-radio = { path = "../owly-radio" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[lints]
+workspace = true

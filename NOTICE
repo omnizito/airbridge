@@ -1,0 +1,27 @@
+AirBridge — Native AirDrop-compatible receiver and sender for Linux
+Licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later).
+See LICENSE for the full license text.
+
+Third-Party Open-Source Components & Attributions:
+
+1. Owly (https://github.com/t4t5/owly) — MIT License
+   Copyright (c) 2026 T4T5
+   Included and adapted in crates/owly-awdl, crates/owly-airdrop, and crates/owly-radio
+   (pure-Rust sans-IO AWDL state machine, AirDrop protocol implementation, and Linux
+   nl80211/Shared-mode radio backend).
+
+2. Samara (https://github.com/TurcanS/samara) — GPL-3.0-or-later
+   Protocol insights, Version 3 HEIC/HEVC ReceiverMediaCapabilities, event-driven BlueZ
+   D-Bus BLE AirDrop advertisement scanner, nl80211 hidden P2P-GO borrow strategy, and
+   stdin-EOF privileged helper contract adapted for AirBridge.
+
+3. OWL & OpenDrop (https://github.com/seemoo-lab/owl, https://github.com/seemoo-lab/opendrop)
+   SEEMOO Lab, TU Darmstadt — GPL-3.0
+   Foundational AWDL and AirDrop open-source research.
+
+4. airdrop-mt7921 (https://github.com/jedbillyb/airdrop-mt7921) — GPL-3.0
+   Reference notes for modern iOS AirDrop payload quirks and BLE wake-up behavior.
+
+AirDrop, AWDL, iPhone, iPad, Mac, and Safari are trademarks of Apple Inc.
+AirBridge is an independent interoperability project and is not affiliated with,
+endorsed by, or sponsored by Apple Inc.

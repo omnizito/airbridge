@@ -1,0 +1,33 @@
+[package]
+name = "airbridge-core"
+description = "Core AirDrop engine, hardware diagnostics, BLE discovery, config, history, notifications, and optional Safari/QR fallback for AirBridge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+dirs = "6"
+futures-util = "0.3"
+nix = { version = "0.31", default-features = false, features = ["fs", "process", "signal"] }
+owly-airdrop = { path = "../owly-airdrop", features = ["tokio", "mdns"] }
+owly-awdl = { path = "../owly-awdl" }
+owly-radio = { path = "../owly-radio" }
+qrcode = "0.14"
+rand = "0.9"
+rusqlite = "0.37"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+toml = "0.9"
+tracing = "0.1"
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
