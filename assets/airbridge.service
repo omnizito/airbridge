@@ -1,6 +1,6 @@
 [Unit]
 Description=AirBridge — Native AirDrop Background Tray Daemon
-Documentation=https://github.com/airbridge-linux/airbridge
+Documentation=https://github.com/omnizito/airbridge
 PartOf=graphical-session.target
 After=graphical-session.target network.target bluetooth.target
 

@@ -362,9 +362,9 @@ impl AirBridgeApp {
             _ => None,
         });
 
-        // Zero animation ticks when idle or minimized to tray -> near-zero idle CPU!
-        let anim_sub = if self.window_id.is_some() && self.is_active() {
-            iced::time::every(Duration::from_millis(33)).map(|_| Message::AnimationTick)
+        // Zero animation ticks when idle, off Home, or minimized to tray -> near-zero idle CPU!
+        let anim_sub = if self.window_id.is_some() && self.is_active() && self.page == Page::Home {
+            iced::time::every(Duration::from_millis(120)).map(|_| Message::AnimationTick)
         } else {
             Subscription::none()
         };
@@ -796,7 +796,7 @@ impl AirBridgeApp {
                 }
             },
             Message::AnimationTick => {
-                self.radar_phase = (self.radar_phase + 0.014) % 1.0;
+                self.radar_phase = (self.radar_phase + 0.04) % 1.0;
                 Task::none()
             }
             Message::DismissBanner => {

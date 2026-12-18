@@ -4,7 +4,7 @@ pkgver=0.1.0
 pkgrel=1
 pkgdesc="Native AirDrop-compatible receiver and sender for Linux (CachyOS / Arch Linux & KDE Plasma)"
 arch=('x86_64' 'aarch64')
-url="https://github.com/airbridge-linux/airbridge"
+url="https://github.com/omnizito/airbridge"
 license=('GPL-3.0-or-later')
 depends=(
   'bluez'
@@ -22,6 +22,7 @@ makedepends=(
 )
 optdepends=(
   'dolphin: KDE Dolphin "Send with AirBridge" context menu integration'
+  'libheif: view received .heic/.heif photos in Gwenview and Dolphin'
   'libcanberra: desktop sound cues on incoming and completed transfers'
   'xdg-desktop-portal-kde: native KDE Plasma file picker'
   'hostapd: optional hidden AP fallback for cards without P2P-GO or IBSS'

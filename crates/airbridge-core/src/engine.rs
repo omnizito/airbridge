@@ -859,7 +859,7 @@ impl EngineActor {
                 let sender_id = session.sender_id.clone();
                 let ev_tx = self.ev_tx.clone();
 
-                // Probe `/Discover` asynchronously to retrieve the real friendly name (e.g. "iPhone de Omnizito")
+                // Probe `/Discover` asynchronously to retrieve the real friendly name (e.g. "Jane's iPhone")
                 let sender_cfg = SenderConfig::new(&self.config.device_name, sender_id);
                 let peer_entry = PeerDevice {
                     id: id.clone(),

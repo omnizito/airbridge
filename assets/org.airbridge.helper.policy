@@ -4,7 +4,7 @@
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
   <vendor>AirBridge</vendor>
-  <vendor_url>https://github.com/airbridge-linux/airbridge</vendor_url>
+  <vendor_url>https://github.com/omnizito/airbridge</vendor_url>
   <icon_name>airbridge</icon_name>
 
   <action id="org.airbridge.helper.radio">

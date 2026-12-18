@@ -216,7 +216,7 @@ impl HelperProcess {
             tokio::spawn(async move {
                 let mut lines = BufReader::new(stderr).lines();
                 while let Ok(Some(line)) = lines.next_line().await {
-                    tracing::debug!(target: "airbridge_helper", "{line}");
+                    tracing::info!(target: "airbridge_helper", "{line}");
                 }
             });
         }

@@ -9,10 +9,14 @@
 //! turns valid gets a permanent neighbour entry (NET-2). The monitor asks
 //! for MTU 8192 so A-MSDUs fit.
 
+use std::collections::HashSet;
 use std::ffi::CString;
 use std::io;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::time::{Duration, Instant};
 
+use crate::injection::GO;
+use crate::nl80211::Nl80211;
 use crate::radio::{MacAddr, PeerInfo};
 use owly_awdl::driver::{self, Air, Netif, Received, Running};
 use owly_awdl::frame::Frame;
@@ -71,6 +75,9 @@ impl Native {
         rtnl.set_up(index, true)?;
 
         let name = tap.to_string();
+        // If a hidden P2P-GO interface (`owlygo0`) is active in Borrow/Concurrent mode,
+        // register valid AWDL peers as stations on it (required for full speed on rtw89).
+        let go_ifindex = if_index(GO).ok();
         let running = driver::spawn(
             cfg,
             move || {
@@ -78,11 +85,16 @@ impl Native {
                     fd: register(air)?,
                     buf: vec![0; 16 * 1024],
                 };
+                let nl80211 = go_ifindex.and_then(|_| Nl80211::open().ok());
                 let tap = Tap {
                     fd: register(tap_fd)?,
                     name,
                     index,
                     rtnl,
+                    go_ifindex,
+                    nl80211,
+                    next_aid: 1,
+                    registered_stations: HashSet::new(),
                     buf: vec![0; 16 * 1024],
                 };
                 Ok((monitor, tap))
@@ -142,7 +154,7 @@ impl Air for Monitor {
             Ok(_) => Ok(()),
             Err(nix::errno::Errno::EAGAIN | nix::errno::Errno::ENOBUFS) => Err(frame),
             Err(e) => {
-                tracing::debug!("couldn't inject a frame: {e}");
+                tracing::warn!("couldn't inject a frame on monitor: {e}");
                 Ok(())
             }
         }
@@ -155,6 +167,10 @@ struct Tap {
     name: String,
     index: u32,
     rtnl: Rtnl,
+    go_ifindex: Option<u32>,
+    nl80211: Option<Nl80211>,
+    next_aid: u16,
+    registered_stations: HashSet<MacAddr>,
     buf: Vec<u8>,
 }
 
@@ -193,10 +209,34 @@ impl Netif for Tap {
         if let Err(e) = self.rtnl.add_neighbour(self.index, mac.link_local(), mac) {
             tracing::warn!("no neighbour entry for {mac}: {e}");
         }
+        if let (Some(go_idx), Some(nl)) = (self.go_ifindex, self.nl80211.as_mut())
+            && !self.registered_stations.contains(&mac)
+        {
+            let aid = self.next_aid;
+            self.next_aid = if self.next_aid >= 2000 {
+                1
+            } else {
+                self.next_aid + 1
+            };
+            match nl.new_station(go_idx, mac, aid) {
+                Ok(()) => {
+                    tracing::info!("registered peer {mac} as station (AID {aid}) on {GO}");
+                    self.registered_stations.insert(mac);
+                }
+                Err(e) => {
+                    tracing::debug!("could not register peer {mac} as station on {GO}: {e}");
+                }
+            }
+        }
     }
 
     fn peer_down(&mut self, mac: MacAddr) {
         let _ = self.rtnl.del_neighbour(self.index, mac.link_local());
+        if let (Some(go_idx), Some(nl)) = (self.go_ifindex, self.nl80211.as_mut())
+            && self.registered_stations.remove(&mac)
+        {
+            let _ = nl.del_station(go_idx, mac);
+        }
     }
 }
 
@@ -327,4 +367,78 @@ fn open_tap(name: &str) -> io::Result<OwnedFd> {
         tracing::info!("{name} keeps its offloads: {}", io::Error::last_os_error());
     }
     Ok(fd)
+}
+
+/// Verifies whether frames injected on `monitor` actually reach the Wi-Fi driver.
+///
+/// Linux `mac80211` reflects a transmitted unicast frame back to monitor sockets
+/// with `sll_pkttype != PACKET_OUTGOING` once the driver reports TX status.
+/// A frame silently dropped by mac80211/driver (e.g. No-IR, missing active channel
+/// context, or driver refusal in Shared mode) is never reflected.
+/// Returns `None` if the check could not open sockets.
+pub fn probe_injection(monitor: &str, mac: MacAddr) -> Option<bool> {
+    use nix::libc;
+    let index = if_index(monitor).ok()?;
+    let rx_fd = packet_socket(index, false).ok()?;
+    let tx_fd = packet_socket(index, false).ok()?;
+
+    let mut marker = [0u8; 6];
+    std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom").ok()?, &mut marker).ok()?;
+
+    // Minimal 8-byte radiotap + vendor-specific Action frame (private OUI, dummy unicast DA).
+    // Unicast so the driver reports TX status back to mac80211.
+    let mut frame = vec![0, 0, 8, 0, 0, 0, 0, 0, 0xd0, 0, 0, 0];
+    frame.extend_from_slice(&[0x02, 0x41, 0x42, 0x43, 0x48, 0x4b]); // dummy locally-administered DA
+    frame.extend_from_slice(&mac.0); // SA = our MAC
+    frame.extend_from_slice(&mac.0); // BSSID = our MAC
+    frame.extend_from_slice(&[0, 0, 0x7f, 0x02, 0x41, 0x42]); // vendor action, private OUI
+    frame.extend_from_slice(b"AIRBRIDGE-TX-PROBE");
+    frame.extend_from_slice(&marker);
+
+    let mut buf = vec![0u8; 4096];
+    for _ in 0..3 {
+        #[allow(unsafe_code)]
+        let sent = unsafe { libc::send(tx_fd.as_raw_fd(), frame.as_ptr().cast(), frame.len(), 0) };
+        if sent < 0 {
+            tracing::warn!(
+                "injection probe send failed on {monitor}: {}",
+                io::Error::last_os_error()
+            );
+            return Some(false);
+        }
+        let deadline = Instant::now() + Duration::from_millis(350);
+        while Instant::now() < deadline {
+            let mut sa: libc::sockaddr_ll = zeroed_sockaddr_ll();
+            let mut salen = size_of::<libc::sockaddr_ll>() as libc::socklen_t;
+            #[allow(unsafe_code)]
+            let n = unsafe {
+                libc::recvfrom(
+                    rx_fd.as_raw_fd(),
+                    buf.as_mut_ptr().cast(),
+                    buf.len(),
+                    0,
+                    (&mut sa as *mut libc::sockaddr_ll).cast(),
+                    &mut salen,
+                )
+            };
+            if n > 0 {
+                let n = n as usize;
+                // PACKET_OUTGOING (4) is our own outbound tap; reflected TX status is not 4.
+                if sa.sll_pkttype != libc::PACKET_OUTGOING
+                    && buf[..n].windows(marker.len()).any(|w| w == marker)
+                {
+                    tracing::info!(
+                        "injection probe OK: test frame injected on {monitor} was reflected by driver"
+                    );
+                    return Some(true);
+                }
+            } else {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+    }
+    tracing::warn!(
+        "injection probe FAILED: frames injected on {monitor} were NOT reflected by driver"
+    );
+    Some(false)
 }

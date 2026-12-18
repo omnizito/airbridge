@@ -66,6 +66,34 @@ enum Cmd {
     },
 }
 
+struct TeeStderrFile {
+    file: Arc<std::sync::Mutex<std::fs::File>>,
+}
+
+impl TeeStderrFile {
+    fn new(file: Arc<std::sync::Mutex<std::fs::File>>) -> Self {
+        Self { file }
+    }
+}
+
+impl Write for TeeStderrFile {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let _ = std::io::stderr().write_all(buf);
+        if let Ok(mut f) = self.file.lock() {
+            let _ = f.write_all(buf);
+        }
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        let _ = std::io::stderr().flush();
+        if let Ok(mut f) = self.file.lock() {
+            let _ = f.flush();
+        }
+        Ok(())
+    }
+}
+
 fn emit(ev: &HelperEvent) {
     if let Ok(line) = serde_json::to_string(ev) {
         let mut out = std::io::stdout().lock();
@@ -139,13 +167,38 @@ fn spawn_stdin_watcher() -> oneshot::Receiver<()> {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
-    tracing_subscriber::fmt()
-        .with_writer(std::io::stderr)
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-        )
-        .init();
+    // Also mirror helper logs to /run/airbridge/helper.log (0644) when running as root
+    // so GUI & CLI diagnostics can inspect live AWDL stats and driver behavior.
+    let log_file = if nix::unistd::geteuid().is_root() {
+        let _ = std::fs::create_dir_all(RUN_DIR);
+        use std::os::unix::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .mode(0o644)
+            .open(format!("{RUN_DIR}/helper.log"))
+            .ok()
+    } else {
+        None
+    };
+
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
+
+    if let Some(file) = log_file {
+        let file = Arc::new(std::sync::Mutex::new(file));
+        tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_writer(move || TeeStderrFile::new(file.clone()))
+            .with_env_filter(filter)
+            .init();
+    } else {
+        tracing_subscriber::fmt()
+            .with_writer(std::io::stderr)
+            .with_env_filter(filter)
+            .init();
+    }
 
     let cli = Cli::parse();
 
@@ -245,6 +298,34 @@ async fn main() {
             } else {
                 "Shared (Wi-Fi connected)"
             };
+
+            // Silence systemd-resolved mDNS/LLMNR on awdl0 so AirBridge owns DNS-SD on this link.
+            // Per-link setting disappears automatically when awdl0 is torn down.
+            for proto in ["mdns", "llmnr"] {
+                let _ = std::process::Command::new("resolvectl")
+                    .args([proto, &link.name, "no"])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status();
+            }
+
+            // Verify on-air monitor injection actually leaves the driver before advertising.
+            let probe_mac = link.mac;
+            let inject_ok = tokio::task::spawn_blocking(move || {
+                owly_radio::native::probe_injection(owly_radio::injection::MONITOR, probe_mac)
+            })
+            .await
+            .ok()
+            .flatten();
+            if inject_ok == Some(false) {
+                emit(&HelperEvent::Warning {
+                    message: format!(
+                        "Monitor frame injection probe failed in {mode_label}: frames injected on {} did not leave the Wi-Fi driver. If your iPhone does not see this laptop, try Borrow mode (temporarily pauses Wi-Fi) or connect to a regular Wi-Fi router on channel 44/149.",
+                        owly_radio::injection::MONITOR
+                    ),
+                });
+            }
 
             emit(&HelperEvent::Up {
                 iface: link.name.clone(),

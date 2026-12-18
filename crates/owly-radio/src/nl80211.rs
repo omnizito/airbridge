@@ -18,6 +18,8 @@ const CMD_SET_INTERFACE: u8 = 6;
 const CMD_NEW_INTERFACE: u8 = 7;
 const CMD_DEL_INTERFACE: u8 = 8;
 const CMD_START_AP: u8 = 15;
+const CMD_NEW_STATION: u8 = 19;
+const CMD_DEL_STATION: u8 = 20;
 const CMD_REQ_SET_REG: u8 = 27;
 const CMD_GET_REG: u8 = 31;
 const CMD_JOIN_IBSS: u8 = 43;
@@ -34,8 +36,12 @@ const ATTR_BEACON_INTERVAL: u16 = 12;
 const ATTR_DTIM_PERIOD: u16 = 13;
 const ATTR_BEACON_HEAD: u16 = 14;
 const ATTR_BEACON_TAIL: u16 = 15;
+const ATTR_STA_AID: u16 = 16;
+const ATTR_STA_LISTEN_INTERVAL: u16 = 18;
+const ATTR_STA_SUPPORTED_RATES: u16 = 19;
 const ATTR_WIPHY_BANDS: u16 = 22;
 const ATTR_MNTR_FLAGS: u16 = 23;
+const ATTR_HT_CAPABILITY: u16 = 31;
 const ATTR_SUPPORTED_IFTYPES: u16 = 32;
 const ATTR_REG_ALPHA2: u16 = 33;
 const ATTR_BSS_BASIC_RATES: u16 = 36;
@@ -44,6 +50,7 @@ const ATTR_WIPHY_CHANNEL_TYPE: u16 = 39;
 const ATTR_SSID: u16 = 52;
 const ATTR_AUTH_TYPE: u16 = 53;
 const ATTR_FREQ_FIXED: u16 = 60;
+const ATTR_STA_FLAGS2: u16 = 67;
 const ATTR_AP_ISOLATE: u16 = 96;
 const ATTR_INTERFACE_COMBINATIONS: u16 = 120;
 const ATTR_SOFTWARE_IFTYPES: u16 = 121;
@@ -74,6 +81,8 @@ const CHAN_WIDTH_20: u32 = 1;
 const AUTHTYPE_OPEN_SYSTEM: u32 = 0;
 const HIDDEN_SSID_NOT_IN_USE: u32 = 0;
 const FEATURE_ACTIVE_MONITOR: u32 = 1 << 17;
+const STA_FLAG_AUTHORIZED: u32 = 1 << 1;
+const STA_FLAG_WME: u32 = 1 << 3;
 
 /// An interface type, as nl80211 numbers them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -508,6 +517,43 @@ impl Nl80211 {
         let mut a = Attrs::new();
         a.u32(ATTR_IFINDEX, ifindex);
         self.genl.request(CMD_DISCONNECT, 0, &a).map(drop)
+    }
+
+    /// Registers an AWDL peer as an authorized WME station on a hidden P2P-GO/AP
+    /// interface (`NL80211_CMD_NEW_STATION`). On Realtek `rtw89` chips, without a
+    /// peer station entry, injected unicast frames are queued under the AP's own
+    /// mac_id and dripped in 17-frame bursts every ~140 ms (~0.2 MB/s); with a
+    /// station entry stock `rtw89` reaches full speed.
+    pub fn new_station(&mut self, ifindex: u32, mac: MacAddr, aid: u16) -> io::Result<()> {
+        // 6..54 Mbit/s OFDM rates in 500 kbit/s units
+        const RATES: [u8; 8] = [12, 18, 24, 36, 48, 72, 96, 108];
+        let flag_bits = STA_FLAG_AUTHORIZED | STA_FLAG_WME;
+        let mut flags2 = [0u8; 8];
+        flags2[..4].copy_from_slice(&flag_bits.to_ne_bytes());
+        flags2[4..8].copy_from_slice(&flag_bits.to_ne_bytes());
+        // Minimal 26-byte IEEE 802.11 HT Capabilities (1-stream/2-stream MCS 0..15, 20/40 MHz)
+        let mut ht = [0u8; 26];
+        ht[0..2].copy_from_slice(&0x01efu16.to_le_bytes());
+        ht[2] = 0x1b; // max A-MPDU 64 KiB, density 6
+        ht[3] = 0xff; // MCS 0-7
+        ht[4] = 0xff; // MCS 8-15
+
+        let mut a = Attrs::new();
+        a.u32(ATTR_IFINDEX, ifindex)
+            .bytes(ATTR_MAC, &mac.0)
+            .bytes(ATTR_STA_SUPPORTED_RATES, &RATES)
+            .bytes(ATTR_STA_AID, &aid.to_ne_bytes())
+            .bytes(ATTR_STA_LISTEN_INTERVAL, &1u16.to_ne_bytes())
+            .bytes(ATTR_STA_FLAGS2, &flags2)
+            .bytes(ATTR_HT_CAPABILITY, &ht);
+        self.genl.request(CMD_NEW_STATION, 0, &a).map(drop)
+    }
+
+    /// Removes a previously registered AWDL peer station from a P2P-GO/AP interface.
+    pub fn del_station(&mut self, ifindex: u32, mac: MacAddr) -> io::Result<()> {
+        let mut a = Attrs::new();
+        a.u32(ATTR_IFINDEX, ifindex).bytes(ATTR_MAC, &mac.0);
+        self.genl.request(CMD_DEL_STATION, 0, &a).map(drop)
     }
 
     /// The global regulatory domain's country code (`00` for the world).

@@ -9,7 +9,7 @@
 
 use airbridge_core::ThemeMode;
 use iced::widget::{button, container, progress_bar, rule, text_input};
-use iced::{Background, Border, Color, Shadow, Theme, Vector};
+use iced::{Background, Border, Color, Shadow, Theme};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Palette {
@@ -33,7 +33,6 @@ pub struct Palette {
     pub warning_soft: Color,
     pub danger: Color,
     pub danger_soft: Color,
-    pub shadow: Color,
 }
 
 impl Palette {
@@ -61,7 +60,6 @@ impl Palette {
                 warning_soft: Color::from_rgba8(255, 159, 10, 0.16),
                 danger: Color::from_rgb8(255, 69, 58),
                 danger_soft: Color::from_rgba8(255, 69, 58, 0.16),
-                shadow: Color::from_rgba8(0, 0, 0, 0.36),
             },
             ThemeMode::Light => Self {
                 is_dark: false,
@@ -84,7 +82,6 @@ impl Palette {
                 warning_soft: Color::from_rgba8(255, 159, 10, 0.16),
                 danger: Color::from_rgb8(220, 48, 38),
                 danger_soft: Color::from_rgba8(255, 59, 48, 0.14),
-                shadow: Color::from_rgba8(14, 24, 48, 0.10),
             },
         }
     }
@@ -132,11 +129,8 @@ pub fn glass_panel(p: Palette) -> impl Fn(&Theme) -> container::Style {
             width: 1.0,
             radius: 18.0.into(),
         },
-        shadow: Shadow {
-            color: p.shadow,
-            offset: Vector::new(0.0, 8.0),
-            blur_radius: 24.0,
-        },
+        // iced_tiny_skia 0.14.1 draws shadows without clip_mask, causing alpha accumulation on animated/repainted panels.
+        shadow: Shadow::default(),
         ..container::Style::default()
     }
 }
@@ -150,11 +144,7 @@ pub fn glass_card_elevated(p: Palette) -> impl Fn(&Theme) -> container::Style {
             width: 1.0,
             radius: 16.0.into(),
         },
-        shadow: Shadow {
-            color: p.shadow,
-            offset: Vector::new(0.0, 6.0),
-            blur_radius: 18.0,
-        },
+        shadow: Shadow::default(),
         ..container::Style::default()
     }
 }
@@ -211,14 +201,7 @@ pub fn primary_button(p: Palette) -> impl Fn(&Theme, button::Status) -> button::
                 width: 1.0,
                 radius: 12.0.into(),
             },
-            shadow: Shadow {
-                color: Color {
-                    a: 0.30,
-                    ..p.accent
-                },
-                offset: Vector::new(0.0, 4.0),
-                blur_radius: 14.0,
-            },
+            shadow: Shadow::default(),
             snap: true,
         }
     }
@@ -290,14 +273,7 @@ pub fn success_button(p: Palette) -> impl Fn(&Theme, button::Status) -> button::
                 width: 1.0,
                 radius: 12.0.into(),
             },
-            shadow: Shadow {
-                color: Color {
-                    a: 0.25,
-                    ..p.success
-                },
-                offset: Vector::new(0.0, 4.0),
-                blur_radius: 12.0,
-            },
+            shadow: Shadow::default(),
             snap: true,
         }
     }

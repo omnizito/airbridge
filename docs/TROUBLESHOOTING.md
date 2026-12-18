@@ -64,3 +64,13 @@ AirBridge uses Iced with `tiny-skia` and `iced::daemon` mode so closing the wind
 ```bash
 ps -o pid,rss,vsz,%cpu,comm -p $(pgrep -x airbridge)
 ```
+
+---
+
+## 7. Opening Received `.HEIC` / `.HEIF` Photos on KDE Plasma
+
+AirBridge advertises Version 3 `ReceiverMediaCapabilities` so iOS transfers photos in original `.HEIC` quality without lossy JPEG recompression. On Arch Linux / CachyOS with KDE Plasma, install `libheif` so **Gwenview** and **Dolphin** thumbnails open `.heic` files natively:
+
+```bash
+sudo pacman -S libheif
+```

@@ -332,11 +332,7 @@ struct Task {
 
 #[cfg(target_os = "linux")]
 fn available_disk_space(path: &std::path::Path) -> Option<u64> {
-    let check_path = if path.exists() {
-        path
-    } else {
-        path.parent()?
-    };
+    let check_path = if path.exists() { path } else { path.parent()? };
     let stat = nix::sys::statvfs::statvfs(check_path).ok()?;
     Some(stat.blocks_available().saturating_mul(stat.fragment_size()))
 }
@@ -406,9 +402,7 @@ impl Task {
                         }
                         id = self.ids.fetch_add(1, Ordering::Relaxed);
                         expected_total = match &ask.offer {
-                            Offer::Files(files) => {
-                                files.iter().filter_map(|f| f.size).sum()
-                            }
+                            Offer::Files(files) => files.iter().filter_map(|f| f.size).sum(),
                             Offer::Urls(_) => 0,
                         };
                         written_bytes = 0;
@@ -437,7 +431,8 @@ impl Task {
                     Event::UploadStarted => {
                         if expected_total > 0
                             && let Some(avail) = available_disk_space(&self.options.destination)
-                            && avail < expected_total.saturating_add(self.options.min_free_disk_bytes)
+                            && avail
+                                < expected_total.saturating_add(self.options.min_free_disk_bytes)
                         {
                             self.cancels.remove(id);
                             let e = io::Error::other(format!(

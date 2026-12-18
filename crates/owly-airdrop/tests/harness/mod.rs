@@ -98,6 +98,7 @@ pub fn enter(test: &str) -> Option<Veth> {
 }
 
 /// The application's job: rustls's default crypto provider.
+#[allow(deprecated)]
 pub fn install_crypto() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }

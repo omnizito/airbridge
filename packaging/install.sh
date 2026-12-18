@@ -23,6 +23,10 @@ EOF
 }
 
 SKIP_BUILD=0
+if [[ -x "${ROOT_DIR}/bin/airbridge" && ! -f "${ROOT_DIR}/Cargo.toml" ]]; then
+  BIN_DIR="${ROOT_DIR}/bin"
+  SKIP_BUILD=1
+fi
 for arg in "$@"; do
   case "$arg" in
     --user) MODE="user" ;;
