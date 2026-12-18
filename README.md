@@ -1,6 +1,8 @@
-# AirBridge
-
-**Native AirDrop-compatible receiver and sender for Linux**, built in Rust for **CachyOS / Arch Linux** and **KDE Plasma 6 (Wayland)**.
+<div align="center">
+  <img src="assets/icons/airbridge.svg" width="104" height="104" alt="AirBridge Icon" />
+  <h1>AirBridge</h1>
+  <p><strong>Native AirDrop-compatible receiver and sender for Linux</strong>, built in Rust for <strong>CachyOS / Arch Linux</strong> and <strong>KDE Plasma 6 (Wayland)</strong>.</p>
+</div>
 
 Send photos, videos, HEIC/HEIF images, Live Photos, PDFs, documents, ZIP archives, audio files, and URLs directly between your iPhone/iPad/Mac and Linux laptop using Apple's native AirDrop sharing menu — **no iOS app, no Apple ID, and no cloud servers required**.
 
